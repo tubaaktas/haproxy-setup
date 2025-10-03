@@ -1,0 +1,67 @@
+---
+- name: HAProxy Setup
+  hosts: haproxy_cluster
+  become: yes
+  
+  tasks:
+    - name: HAProxy setup
+      apt:
+        name: 
+          - haproxy
+          - keepalived
+        state: present
+        update_cache: yes
+
+    - name: IP nonlocal bind active
+      sysctl:
+        name: net.ipv4.ip_nonlocal_bind
+        value: '1'
+        state: present
+        reload: yes
+
+    - name: HAProxy config copy
+      template:
+        src: haproxy.cfg.j2
+        dest: /etc/haproxy/haproxy.cfg
+        backup: yes
+        validate: 'haproxy -c -f %s'
+
+    - name: Keepalived config kopyala
+      template:
+        src: keepalived.conf.j2
+        dest: /etc/keepalived/keepalived.conf
+        backup: yes
+
+    - name: HAProxy restart
+      service:
+        name: haproxy
+        state: restarted
+        enabled: yes
+
+    - name: Keepalived restart
+      service:
+        name: keepalived
+        state: restarted
+        enabled: yes
+
+    - name: Sleep for 5 seconds
+      pause:
+        seconds: 5
+
+    - name: HAProxy status
+      systemd:
+        name: haproxy
+      register: haproxy_status
+
+    - name: Keepalived status
+      systemd:
+        name: keepalived
+      register: keepalived_status
+
+    - name: Show installation status
+      debug:
+        msg: |
+          {{ inventory_hostname }}:
+          - HAProxy: {{ haproxy_status.status.ActiveState }}
+          - Keepalived: {{ keepalived_status.status.ActiveState }}
+          - Priority: {{ priority }}
